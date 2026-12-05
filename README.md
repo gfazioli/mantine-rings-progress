@@ -1,6 +1,6 @@
 # Mantine Rings Progress Component
 
-<img alt="Mantine Rings Progress" src="https://github.com/gfazioli/mantine-rings-progress/blob/master/logo.jpeg" />
+<img alt="Mantine Rings Progress" src="https://mantine-extensions.vercel.app/images/mantine-rings-progress.jpeg" />
 
 <div align="center">
 
@@ -109,6 +109,3 @@ Open source thrives when those who benefit can give back—even a small monthly 
 Your help truly matters.
 
 💚 [Become a sponsor](https://github.com/sponsors/gfazioli?o=esc) today and help me keep this project reliable, up‑to‑date, and growing for everyone.
-
----
-https://github.com/user-attachments/assets/de494ff9-5e3c-4026-bdc3-0402110917e7
