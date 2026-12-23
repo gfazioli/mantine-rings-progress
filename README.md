@@ -48,6 +48,12 @@ It requires **Mantine 9.x** and **React 19**.
 > → [Demo and Documentation](https://gfazioli.github.io/mantine-rings-progress/) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
 
+## Video tutorial
+
+[![Add progress rings to your dashboard | Mantine Extensions Tutorial 22](https://i.ytimg.com/vi/s_tWEoXoghE/maxresdefault.jpg)](https://www.youtube.com/watch?v=s_tWEoXoghE)
+
+**Add progress rings to your dashboard** (2:24): install Rings Progress, give each goal of a week of piano practice its own ring, make the rings large enough to read, turn minutes into the percentage that value wants, put a label in the middle, fill the rings when the page opens and when the numbers change, and name each ring for screen readers. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Installation
 
 ```sh
