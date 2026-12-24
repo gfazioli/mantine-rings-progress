@@ -808,6 +808,19 @@ describe('RingsProgress', () => {
       }
     });
 
+    it('gives a ring with no room at the base breakpoint a drawing for the larger ones', () => {
+      const { container } = render(
+        <RingsProgress
+          size={{ base: 120, md: 240 }}
+          rings={[20, 40, 60, 80].map((value) => ({ value, color: 'blue' }))}
+        />,
+        { wrapper: TestWrapper }
+      );
+      const last = container.querySelectorAll('[role="progressbar"]')[3] as HTMLElement;
+      expect(last.querySelector('svg')).toHaveAttribute('viewBox', '0 0 120 120');
+      expect(last.style.getPropertyValue('--rings-ring-base')).toBe('120');
+    });
+
     it('finds the ring under the pointer with the dimensions in use', () => {
       const onClick = jest.fn();
       const rings = RINGS.map((ring) => ({ ...ring, onClick }));

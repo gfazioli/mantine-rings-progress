@@ -601,6 +601,9 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
         const ringThickness = ringThicknessOverride ?? base.thickness;
         const { offset, size: ringSize } = geometry[index];
         const css = expressions?.[index];
+        // The size of the drawing's own units, which cannot be zero: a ring with no room at the base
+        // breakpoint may have it at a larger one.
+        const drawingSize = css && ringSize <= 0 ? base.size : ringSize;
         const ringRoundCaps = ringRoundCapsOverride ?? roundCaps;
         const ringAriaLabel =
           ringAriaLabelOverride ?? `Ring ${index + 1}: ${Math.round(ring.value)}%`;
@@ -647,7 +650,7 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
                 ? parseThemeColor({ color: ringRootColor, theme }).value
                 : alpha(parsedColor.value, rootColorAlpha ?? 0.1)
             }
-            size={ringSize}
+            size={drawingSize}
             thickness={ringThickness}
             roundCaps={ringRoundCaps}
             transitionDuration={effectiveTransitionDuration}
@@ -692,7 +695,7 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
                 left: toLength(css?.offset ?? offset),
                 ...(css && {
                   '--rp-size': toLength(css.size),
-                  '--rings-ring-base': ringSize,
+                  '--rings-ring-base': drawingSize,
                   '--rings-ring-size': `calc${css.size}`,
                   '--rings-ring-thickness': `calc(${css.thickness})`,
                   '--rings-ring-radius': `calc${css.radius}`,
