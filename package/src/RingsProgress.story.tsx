@@ -193,7 +193,10 @@ export function Responsive() {
   return (
     <Stack>
       <div data-responsive-set>
+        {/* A class and a style of one's own, which must not take the place of the component's */}
         <RingsProgress
+          className="my-rings"
+          style={{ isolation: 'isolate' }}
           size={at('size')}
           thickness={at('thickness')}
           gap={{ base: 4, md: 10 }}

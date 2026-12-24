@@ -703,6 +703,43 @@ describe('RingsProgress', () => {
     Array.from(container.querySelectorAll<HTMLElement>('[role="progressbar"]'));
   const arc = (bar: HTMLElement) => Array.from(bar.querySelectorAll('circle')).at(-1)!;
 
+  // Both used to replace what the component writes on its root
+  describe('className and style', () => {
+    const renderRoot = (props: Partial<React.ComponentProps<typeof RingsProgress>>) =>
+      render(<RingsProgress rings={[{ value: 40, color: 'blue' }]} size={120} {...props} />, {
+        wrapper: TestWrapper,
+      }).container.querySelector('[role="group"]') as HTMLElement;
+
+    it('adds className to the classes of the root', () => {
+      const plain = renderRoot({}).className;
+      expect(plain).not.toBe('');
+      expect(renderRoot({ className: 'mine' }).className.split(' ')).toEqual(
+        expect.arrayContaining([...plain.split(' '), 'mine'])
+      );
+    });
+
+    it('keeps the class the responsive variables are written for', () => {
+      const root = renderRoot({ className: 'mine', size: { base: 100, md: 200 } });
+      const selector = root.querySelector('style')!.textContent!.match(/\.([\w-]+)\s*\{/)![1];
+      expect(root).toHaveClass('mine', selector);
+    });
+
+    // On the server's markup: jsdom drops a calc() with a variable in it from a width
+    it('adds style to the size of the root, and lets it change that size', () => {
+      const rootStyle = (style?: React.CSSProperties) =>
+        renderToStaticMarkup(
+          <TestWrapper>
+            <RingsProgress rings={[{ value: 40, color: 'blue' }]} size={120} style={style} />
+          </TestWrapper>
+        ).match(/style="([^"]*)"[^>]*role="group"/)![1];
+      const size = 'calc(7.5rem * var(--mantine-scale))';
+
+      expect(rootStyle()).toContain(`width:${size};height:${size}`);
+      expect(rootStyle({ marginTop: 10 })).toBe(`width:${size};height:${size};margin-top:10px`);
+      expect(rootStyle({ width: 300 })).toBe(`width:300px;height:${size}`);
+    });
+  });
+
   describe('responsive dimensions (#16)', () => {
     const RINGS = [
       { value: 80, color: 'blue' },
