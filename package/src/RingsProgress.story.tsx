@@ -177,6 +177,8 @@ const RESPONSIVE_RINGS = [
   { value: 125, color: 'grape', gradient: { from: 'grape', to: 'orange' } },
 ];
 
+const LATE_RINGS = [20, 40, 60, 80].map((value) => ({ value, color: 'blue' }));
+
 const DIMENSIONS = {
   base: { size: 120, thickness: 6, gap: 4 },
   sm: { size: 170, thickness: 8, gap: 4 },
@@ -204,6 +206,13 @@ export function Responsive() {
           startAngle={30}
           showValues
         />
+      </div>
+      {/* Four rings: the last has no room at the base breakpoint, and appears at md */}
+      <div data-late-ring>
+        <RingsProgress size={{ base: 120, md: 240 }} rings={LATE_RINGS} />
+      </div>
+      <div data-late-ring="fixed">
+        <RingsProgress size={240} rings={LATE_RINGS} />
       </div>
       {(['base', 'sm', 'md'] as const).map((breakpoint) => (
         <div key={breakpoint} data-fixed-set={breakpoint}>
