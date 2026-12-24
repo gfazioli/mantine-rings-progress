@@ -166,7 +166,7 @@ Each ring accepts optional `onClick` and `onHover` callbacks. When `onClick` is 
 
 ## Accessibility
 
-The component renders with `role="group"` and each ring has `role="progressbar"` with proper `aria-valuenow`, `aria-valuemin`, and `aria-valuemax` attributes. You can customize the accessible label with `aria-label` on the component or `ariaLabel` per-ring. A ring with `onClick` is a `button` instead, and its name carries the value.
+The component renders with `role="group"` and each ring has `role="progressbar"` with proper `aria-valuenow`, `aria-valuemin`, and `aria-valuemax` attributes. You can customize the accessible label with `aria-label` on the component or `ariaLabel` per-ring. A ring with `onClick` is a `button` instead, and its default name carries the value: put the value in `ariaLabel` too when you write your own.
 
 A value past 100, such as 125% of a goal, draws a full ring. `aria-valuenow` stops at 100, which is the most a progress bar may report, while the default name and `aria-valuetext` say 125%, and so does the value label.
 

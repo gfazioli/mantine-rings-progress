@@ -25,9 +25,11 @@ class ResizeObserver {
 
 window.ResizeObserver = ResizeObserver;
 
-// react-dom/server asks for these two while it loads, and jsdom has neither
+// react-dom/server asks for these two while it loads, and jsdom has neither. React's scheduler
+// works through the channel, so it has to deliver: on the real timer, whatever jest fakes later.
+const { setTimeout } = window;
 window.TextEncoder = require('node:util').TextEncoder;
 window.MessageChannel = class MessageChannel {
-  port1 = {};
-  port2 = { postMessage() {} };
+  port1 = { onmessage: null };
+  port2 = { postMessage: () => setTimeout(() => this.port1.onmessage?.({}), 0) };
 };

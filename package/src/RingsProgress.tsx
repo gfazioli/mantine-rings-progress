@@ -270,18 +270,10 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
     styles,
     unstyled,
     vars,
+    className,
+    style,
     ...others
   } = props;
-
-  const getStyles = useStyles<RingsProgressFactory>({
-    name: 'RingsProgress',
-    props,
-    classes,
-    classNames,
-    styles,
-    unstyled,
-    vars,
-  });
 
   // Stable per-instance prefix for gradient element IDs. Generated once per mount;
   // safe to embed in `id` attributes and `url(#...)` references.
@@ -538,12 +530,23 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
 
   const rootSize = toLength(isResponsive ? 'var(--rings-size)' : base.size);
 
+  const getStyles = useStyles<RingsProgressFactory>({
+    name: 'RingsProgress',
+    props,
+    classes,
+    className,
+    // An array, not a spread: `style` may be a theme function or an array too. It comes last,
+    // so it can still change the box the rings are drawn in.
+    style: [{ width: rootSize, height: rootSize, cursor: containerCursor }, style],
+    classNames,
+    styles,
+    unstyled,
+    vars,
+  });
+
   const content = (
     <Box
-      {...getStyles('root', {
-        className: isResponsive ? responsiveClassName : undefined,
-        style: { width: rootSize, height: rootSize, cursor: containerCursor },
-      })}
+      {...getStyles('root', { className: isResponsive ? responsiveClassName : undefined })}
       {...others}
       role={others.role ?? 'group'}
       aria-label={
