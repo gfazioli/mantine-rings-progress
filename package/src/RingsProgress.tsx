@@ -27,7 +27,7 @@ import {
   type StyleProp,
   type TooltipFloatingProps,
 } from '@mantine/core';
-import { useReducedMotion } from '@mantine/hooks';
+import { clamp, useReducedMotion } from '@mantine/hooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getRingExpressions,
@@ -171,10 +171,10 @@ export type RingsProgressFactory = Factory<{
   vars: RingsProgressCssVariables;
 }>;
 
+const DEFAULT_DIMENSIONS: RingsDimensions = { size: 120, thickness: 12, gap: 8 };
+
 const defaultProps: Partial<RingsProgressProps> = {
-  size: 120,
-  thickness: 12,
-  gap: 8,
+  ...DEFAULT_DIMENSIONS,
   animate: false,
   animateValueChanges: false,
   roundCaps: true,
@@ -189,53 +189,53 @@ const defaultProps: Partial<RingsProgressProps> = {
   withTooltip: false,
 };
 
-const clampValue = (value: number) => Math.max(0, Math.min(100, value));
+type ResponsiveDimensions = Record<keyof RingsDimensions, StyleProp<number>>;
 
-/** The three responsive dimensions as CSS variables, with a media query per breakpoint in use */
+/** The dimensions below the first breakpoint: each its own value, its `base`, or the default */
+function getBaseDimensions({ size, thickness, gap }: ResponsiveDimensions): RingsDimensions {
+  return {
+    size: getBaseValue(size) ?? DEFAULT_DIMENSIONS.size,
+    thickness: getBaseValue(thickness) ?? DEFAULT_DIMENSIONS.thickness,
+    gap: getBaseValue(gap) ?? DEFAULT_DIMENSIONS.gap,
+  };
+}
+
+const toVariables = ({ size, thickness, gap }: Partial<RingsDimensions>) =>
+  filterProps({
+    '--rings-size': size,
+    '--rings-thickness': thickness,
+    '--rings-gap': gap,
+  }) as React.CSSProperties;
+
+/** The three dimensions as CSS variables, with a media query per breakpoint in use */
 function RingsProgressMediaVariables({
   dimensions,
   selector,
 }: {
-  dimensions: Record<string, StyleProp<number>>;
+  dimensions: ResponsiveDimensions;
   selector: string;
 }) {
   const theme = useMantineTheme();
-  const at = (breakpoint: string) =>
-    filterProps(
-      Object.fromEntries(
-        keys(dimensions).map((variable) => {
-          const value = dimensions[variable] as Record<string, number> | number;
-          return [variable, typeof value === 'object' ? value[breakpoint] : undefined];
-        })
-      )
-    ) as Record<string, number>;
+  const at = (value: StyleProp<number>, breakpoint: string) =>
+    typeof value === 'object' ? (value as Record<string, number>)[breakpoint] : undefined;
 
-  const queries = Object.fromEntries(
-    keys(theme.breakpoints)
-      .map((breakpoint) => [breakpoint, at(breakpoint)] as const)
-      .filter(([, styles]) => keys(styles).length > 0)
-  );
-  const media = getSortedBreakpoints(keys(queries), theme.breakpoints).map((breakpoint) => ({
-    query: `(min-width: ${theme.breakpoints[breakpoint.value as keyof typeof theme.breakpoints]})`,
-    styles: queries[breakpoint.value],
-  }));
+  const media = getSortedBreakpoints(keys(theme.breakpoints), theme.breakpoints)
+    .map(({ value: breakpoint }) => ({
+      query: `(min-width: ${theme.breakpoints[breakpoint as keyof typeof theme.breakpoints]})`,
+      styles: toVariables({
+        size: at(dimensions.size, breakpoint),
+        thickness: at(dimensions.thickness, breakpoint),
+        gap: at(dimensions.gap, breakpoint),
+      }),
+    }))
+    .filter(({ styles }) => keys(styles).length > 0);
 
-  return <InlineStyles styles={getBaseDimensions(dimensions)} media={media} selector={selector} />;
-}
-
-const DEFAULT_DIMENSIONS: Record<string, number> = {
-  '--rings-size': 120,
-  '--rings-thickness': 12,
-  '--rings-gap': 8,
-};
-
-/** Each dimension below the first breakpoint: its own value, its `base`, or the default */
-function getBaseDimensions(dimensions: Record<string, StyleProp<number>>): Record<string, number> {
-  return Object.fromEntries(
-    keys(dimensions).map((variable) => [
-      variable,
-      getBaseValue(dimensions[variable]) ?? DEFAULT_DIMENSIONS[variable],
-    ])
+  return (
+    <InlineStyles
+      styles={toVariables(getBaseDimensions(dimensions))}
+      media={media}
+      selector={selector}
+    />
   );
 }
 
@@ -433,20 +433,14 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
   // The three dimensions, as numbers and, when any follows the breakpoints, as CSS variables.
   // The numbers are then those of the base breakpoint: what a browser that cannot size an svg
   // circle from CSS draws.
-  const dimensions = {
-    '--rings-size': size!,
-    '--rings-thickness': thickness!,
-    '--rings-gap': gap!,
-  };
+  const dimensions = { size: size!, thickness: thickness!, gap: gap! };
   const isResponsive = Object.values(dimensions).some((value) => typeof value === 'object');
-  const base = getBaseDimensions(dimensions);
-  const baseSize = base['--rings-size'];
-  const baseThickness = base['--rings-thickness'];
-  const baseGap = base['--rings-gap'];
   const responsiveClassName = useRandomClassName();
-
-  const baseDimensions = { size: baseSize, thickness: baseThickness, gap: baseGap };
-  const geometry = rings.map((_, index) => getRingGeometry(rings, index, baseDimensions));
+  const base = getBaseDimensions(dimensions);
+  const geometry = rings.map((_, index) => getRingGeometry(rings, index, base));
+  const expressions = isResponsive
+    ? rings.map((_, index) => getRingExpressions(rings, index))
+    : undefined;
 
   // Per-ring hit testing for click and hover (#19): each ring's wrapper rectangle
   // overlaps the inner rings, so DOM hit-testing always lands on the topmost ring.
@@ -459,12 +453,11 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
 
   const ringAtPoint = useCallback(
     (clientX: number, clientY: number, container: HTMLElement): number | null => {
-      const current: RingsDimensions = { size: baseSize, thickness: baseThickness, gap: baseGap };
+      let current: RingsDimensions = { size: base.size, thickness: base.thickness, gap: base.gap };
       if (isResponsive) {
         const styles = getComputedStyle(container);
-        current.size = parseFloat(styles.getPropertyValue('--rings-size'));
-        current.thickness = parseFloat(styles.getPropertyValue('--rings-thickness'));
-        current.gap = parseFloat(styles.getPropertyValue('--rings-gap'));
+        const read = (name: string) => parseFloat(styles.getPropertyValue(`--rings-${name}`));
+        current = { size: read('size'), thickness: read('thickness'), gap: read('gap') };
       }
       const rect = container.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
@@ -477,7 +470,7 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
       });
       return hit === -1 ? null : hit;
     },
-    [baseSize, baseThickness, baseGap, isResponsive]
+    [base.size, base.thickness, base.gap, isResponsive]
   );
 
   const handleContainerClick = useCallback(
@@ -543,7 +536,7 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
       ? `rotate(${-90 + (startAngle ?? 0)}deg)${direction === 'counterclockwise' ? ' scaleX(-1)' : ''}`
       : undefined;
 
-  const rootSize = toLength(isResponsive ? 'var(--rings-size)' : baseSize);
+  const rootSize = toLength(isResponsive ? 'var(--rings-size)' : base.size);
 
   const content = (
     <Box
@@ -600,11 +593,11 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
 
         const parsedColor = parseThemeColor({ color: ring.color, theme });
         // Past 100 the dash array core draws the arc with is not valid, and the ring would jump
-        const drawnValue = clampValue(ring.value);
+        const drawnValue = clamp(ring.value, 0, 100);
         const effectiveValue = animate && !mountedRings[index] ? 0 : drawnValue;
-        const ringThickness = ringThicknessOverride ?? baseThickness;
+        const ringThickness = ringThicknessOverride ?? base.thickness;
         const { offset, size: ringSize } = geometry[index];
-        const expressions = isResponsive ? getRingExpressions(rings, index) : undefined;
+        const css = expressions?.[index];
         const ringRoundCaps = ringRoundCapsOverride ?? roundCaps;
         const ringAriaLabel =
           ringAriaLabelOverride ?? `Ring ${index + 1}: ${Math.round(ring.value)}%`;
@@ -677,7 +670,7 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
             // pathLength makes the dash array a percentage, valid at every size.
             attributes={{
               svg: { 'aria-hidden': true },
-              curve: expressions && { pathLength: 100 },
+              curve: css && { pathLength: 100 },
             }}
             styles={
               glowFilter || svgTransform
@@ -692,13 +685,14 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
             {...getStyles('ring', {
               style: {
                 position: 'absolute',
-                top: toLength(expressions?.offset ?? offset),
-                left: toLength(expressions?.offset ?? offset),
-                ...(expressions && {
-                  '--rp-size': toLength(expressions.size),
+                top: toLength(css?.offset ?? offset),
+                left: toLength(css?.offset ?? offset),
+                ...(css && {
+                  '--rp-size': toLength(css.size),
                   '--rings-ring-base': ringSize,
-                  '--rings-ring-size': `calc${expressions.size}`,
-                  '--rings-ring-thickness': `calc(${expressions.thickness})`,
+                  '--rings-ring-size': `calc${css.size}`,
+                  '--rings-ring-thickness': `calc(${css.thickness})`,
+                  '--rings-ring-radius': `calc${css.radius}`,
                   '--rings-ring-value': effectiveValue,
                 }),
               },
@@ -718,15 +712,15 @@ export const RingsProgress = factory<RingsProgressFactory>((_props) => {
           // Endpoint of this ring's arc, on its stroke centerline.
           const directionMultiplier = direction === 'counterclockwise' ? -1 : 1;
           const endAngleDeg =
-            (startAngle ?? 0) + (clampValue(ring.value) / 100) * 360 * directionMultiplier;
+            (startAngle ?? 0) + (clamp(ring.value, 0, 100) / 100) * 360 * directionMultiplier;
           // 0° points at 12 o'clock; positive angles rotate clockwise.
           const angleRad = (endAngleDeg * Math.PI) / 180;
           const x = Math.sin(angleRad);
           const y = -Math.cos(angleRad);
-          const { radius } = isResponsive ? getRingExpressions(rings, index) : geometry[index];
+          const { radius } = (expressions ?? geometry)[index];
           const at = (direction: number) =>
             typeof radius === 'number'
-              ? toLength(baseSize / 2 + radius * direction)
+              ? toLength(base.size / 2 + radius * direction)
               : toLength(`(var(--rings-size) / 2 + ${radius} * ${direction.toFixed(6)})`);
           const formatter = ring.formatValue ?? formatValue ?? ((v: number) => `${Math.round(v)}%`);
           // Default text colour: the ring's resolved colour, so each pill stays

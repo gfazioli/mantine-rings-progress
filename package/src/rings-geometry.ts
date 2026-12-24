@@ -11,6 +11,12 @@ export interface RingsDimensions {
   gap: number;
 }
 
+/** What comes before a ring, besides the gaps: its own thicknesses, and how many shared ones */
+function getThicknessBefore(rings: RingThickness[], index: number) {
+  const own = rings.slice(0, index).flatMap((ring) => ring.thickness ?? []);
+  return { fixed: own.reduce((sum, value) => sum + value, 0), shared: index - own.length };
+}
+
 /**
  * Where a ring is and how thick, in pixels at a theme scale of 1. Each ring starts where the one
  * before it ends, plus the gap. The thickness limit and the radius are those of Mantine's
@@ -21,10 +27,8 @@ export function getRingGeometry(
   index: number,
   { size, thickness, gap }: RingsDimensions
 ) {
-  let offset = 0;
-  for (let i = 0; i < index; i += 1) {
-    offset += (rings[i].thickness ?? thickness) + gap;
-  }
+  const { fixed, shared } = getThicknessBefore(rings, index);
+  const offset = fixed + shared * thickness + index * gap;
   const ringSize = size - offset * 2;
   const ringThickness = Math.min(rings[index].thickness ?? thickness, ringSize / 4);
   return {
@@ -41,15 +45,7 @@ export function getRingGeometry(
  * browser draws every breakpoint with no render and no script.
  */
 export function getRingExpressions(rings: RingThickness[], index: number) {
-  let fixed = 0;
-  let shared = 0;
-  for (let i = 0; i < index; i += 1) {
-    if (rings[i].thickness === undefined) {
-      shared += 1;
-    } else {
-      fixed += rings[i].thickness!;
-    }
-  }
+  const { fixed, shared } = getThicknessBefore(rings, index);
   const offset = `(${fixed} + ${shared} * var(--rings-thickness) + ${index} * var(--rings-gap))`;
   const size = `(var(--rings-size) - 2 * ${offset})`;
   const thickness = `min(${rings[index].thickness ?? 'var(--rings-thickness)'}, ${size} / 4)`;
