@@ -30,7 +30,7 @@
 .ring[data-responsive] circle {
   --_unit: calc(var(--rings-ring-base) / var(--rings-ring-size) * 1px);
 
-  r: calc((var(--rings-ring-size) * 0.45 - var(--rings-ring-thickness)) * var(--_unit));
+  r: calc(var(--rings-ring-radius) * var(--_unit));
   stroke-width: calc(var(--rings-ring-thickness) * var(--_unit));
   stroke-dasharray: calc((100 - var(--rings-ring-value)) * 1px) calc(var(--rings-ring-value) * 1px);
   stroke-dashoffset: 0;
