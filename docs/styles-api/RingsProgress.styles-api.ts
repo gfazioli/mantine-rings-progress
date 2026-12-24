@@ -12,12 +12,20 @@ export const RingsProgressStylesApi: StylesApiData<RingsProgressFactory> = {
 
   vars: {
     root: {
+      '--rings-size': 'Size in use, without a unit, when a dimension is responsive',
+      '--rings-thickness': 'Ring thickness in use, without a unit, when a dimension is responsive',
+      '--rings-gap': 'Gap in use, without a unit, when a dimension is responsive',
       '--rp-transition-duration':
         'Set internally on each `RingProgress` child by the `transitionDuration` prop — not directly customizable via CSS',
     },
   },
 
   modifiers: [
+    {
+      modifier: 'data-responsive',
+      selector: 'ring',
+      condition: '`size`, `thickness` or `gap` is a breakpoint object',
+    },
     {
       modifier: 'data-pulsing',
       selector: 'ring',

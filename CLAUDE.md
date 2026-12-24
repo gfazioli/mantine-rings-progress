@@ -29,6 +29,7 @@ Yarn workspaces monorepo with two workspaces: `package/` (npm package) and `docs
 
 ### Package Source (`package/src/`)
 - `RingsProgress.tsx` -- Main component using Mantine's `factory()` pattern. Takes a `rings` array and renders multiple native `RingProgress` instances with decreasing sizes and positional offsets to create concentric rings.
+- `rings-geometry.ts` -- Offset, size, thickness and radius of each ring, twice: in numbers, and as CSS expressions for responsive dimensions. A test keeps the two in step; change them together. It repeats core's formula (radius = 45% of the size minus the thickness, thickness at most a quarter), so check it when Mantine touches `RingProgress`.
 - `RingsProgress.module.css` -- Styles for root positioning, label centering, and pulse animation keyframes.
 - `index.ts` -- Public exports (component + types).
 
@@ -38,6 +39,10 @@ Rollup bundles to dual ESM/CJS with `'use client'` banner. CSS modules hashed wi
 ## Component Details
 - Inner rings are positioned absolutely; each ring's offset is computed cumulatively to support per-ring thickness.
 - Entrance animation uses `useState` + `requestAnimationFrame` (or staggered `setTimeout`) with CSS `transitionDuration` on the native `RingProgress`.
+- Responsive dimensions: core draws each circle in attributes, for one size. CSS properties override attributes, so with `data-responsive` the module's `r`, `stroke-width` and `stroke-dasharray` come from `--rings-*`, in the units of the base size's viewBox, and `pathLength="100"` makes the dashes percentages. With plain numbers none of this applies.
+- The entrance keeps its duration through `isEntering`, on a timer. Never derive it from the rings being mounted: the last ring starts to grow in that same render (#62).
+- Never hand core a value past 100: its dash array goes negative, which is invalid, and the ring jumps (#64).
+- jsdom drops a `left` or `width` with `var()` in it: test the lengths on the server's markup.
 - Glow effect via CSS `filter: drop-shadow()` on the SVG element.
 - Unified tooltip wraps the entire component with `Tooltip.Floating`.
 - Accessibility: `role="group"` on root, `role="progressbar"` with ARIA attributes on each ring, `useReducedMotion` support.

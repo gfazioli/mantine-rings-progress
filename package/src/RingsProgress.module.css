@@ -22,6 +22,24 @@
   box-shadow: var(--mantine-shadow-xs);
 }
 
+/* Dimensions that follow the breakpoints. Core draws each circle for one size, in attributes, which
+   any CSS property overrides: here the same geometry comes from the variables on the ring. The
+   viewBox stays the one of the base size (--rings-ring-base), so a length in the drawing is the
+   real one times base / size. The dash arrays are percentages, thanks to pathLength="100". The
+   first circle is the track, drawn backwards over what the arc leaves; the second is the arc. */
+.ring[data-responsive] circle {
+  --_unit: calc(var(--rings-ring-base) / var(--rings-ring-size) * 1px);
+
+  r: calc((var(--rings-ring-size) * 0.45 - var(--rings-ring-thickness)) * var(--_unit));
+  stroke-width: calc(var(--rings-ring-thickness) * var(--_unit));
+  stroke-dasharray: calc((100 - var(--rings-ring-value)) * 1px) calc(var(--rings-ring-value) * 1px);
+  stroke-dashoffset: 0;
+}
+
+.ring[data-responsive] circle ~ circle {
+  stroke-dasharray: calc(var(--rings-ring-value) * 1px) calc((100 - var(--rings-ring-value)) * 1px);
+}
+
 .ring[data-pulsing] {
   animation: rings-pulse 600ms ease-in-out;
 }

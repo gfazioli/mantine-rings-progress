@@ -38,6 +38,19 @@ The `label` prop can be a string or a component. Try to change the label on the 
   published="2026-12-23"
 />
 
+## Responsive rings
+
+`size`, `thickness` and `gap` take a number or a Mantine breakpoint object. Resize the window to see
+these rings change:
+
+<Demo data={demos.responsive} />
+
+The breakpoints are plain CSS media queries, so crossing one renders nothing and the server sends the
+right rings to every screen. Whatever you leave out keeps its default below the first breakpoint you
+name. The hit area of `onClick` and `onHover`, and the value labels, follow the size in use.
+
+A ring's own `thickness` stays a number: it is the exception to the shared one, at every breakpoint.
+
 ## Per-ring Customization
 
 Each ring can override the global `thickness` and `roundCaps` props, allowing you to create rings with different widths. You can also set a custom `rootColor` per ring to control the background track color independently.
@@ -46,7 +59,7 @@ Each ring can override the global `thickness` and `roundCaps` props, allowing yo
 
 ## Entrance Animation
 
-Set `animate` to enable entrance animation — rings mount with `value: 0` and smoothly transition to their target values. Control the speed with `transitionDuration` (in ms). When `animate` is enabled the component automatically uses a 1000ms transition if no explicit `transitionDuration` is set.
+Set `animate` to enable entrance animation — rings mount with `value: 0` and smoothly transition to their target values. Control the speed with `transitionDuration` (in ms). When `animate` is enabled the component automatically uses a 1000ms transition if no explicit `transitionDuration` is set, for each ring, however late `staggerDelay` starts it.
 
 ### Staggered Animation
 
@@ -153,7 +166,11 @@ Each ring accepts optional `onClick` and `onHover` callbacks. When `onClick` is 
 
 ## Accessibility
 
-The component renders with `role="group"` and each ring has `role="progressbar"` with proper `aria-valuenow`, `aria-valuemin`, and `aria-valuemax` attributes. You can customize the accessible label with `aria-label` on the component or `ariaLabel` per-ring.
+The component renders with `role="group"` and each ring has `role="progressbar"` with proper `aria-valuenow`, `aria-valuemin`, and `aria-valuemax` attributes. You can customize the accessible label with `aria-label` on the component or `ariaLabel` per-ring. A ring with `onClick` is a `button` instead, and its name carries the value.
+
+A value past 100, such as 125% of a goal, draws a full ring. `aria-valuenow` stops at 100, which is the most a progress bar may report, while the default name and `aria-valuetext` say 125%, and so does the value label.
+
+The circles themselves are hidden from assistive technology: each ring says its name and value once.
 
 The component automatically respects `prefers-reduced-motion` — when enabled, all animations are disabled.
 

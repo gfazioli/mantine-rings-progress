@@ -29,6 +29,7 @@ It requires **Mantine 9.x** and **React 19**.
 
 ### Features
 
+- **Responsive dimensions** — `size`, `thickness` and `gap` accept Mantine breakpoint objects, drawn with CSS media queries and no re-render
 - **Per-ring customization** — Override `thickness`, `roundCaps`, and `rootColor` on individual rings
 - **Per-ring linear gradients** — Paint a ring's stroke with a two-stop gradient via `gradient: { from, to, deg? }`
 - **Per-ring value labels** — `showValues` (or per-ring `showValue`) drops a styled pill at the endpoint of each arc, with custom `formatValue`
