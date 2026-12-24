@@ -1,4 +1,4 @@
-import { ActionIcon, Button, rem, Slider, Stack } from '@mantine/core';
+import { ActionIcon, Button, Group, rem, Slider, Stack } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
 import React, { useState } from 'react';
 import { RingsProgress } from './RingsProgress';
@@ -168,5 +168,106 @@ export function Label(p: any) {
         rootColorAlpha={p.rootColorAlpha}
       />
     </div>
+  );
+}
+
+const RESPONSIVE_RINGS = [
+  { value: 75, color: 'blue' },
+  { value: 40, color: 'green', thickness: 14 },
+  { value: 125, color: 'grape', gradient: { from: 'grape', to: 'orange' } },
+];
+
+const DIMENSIONS = {
+  base: { size: 120, thickness: 6, gap: 4 },
+  sm: { size: 170, thickness: 8, gap: 4 },
+  md: { size: 240, thickness: 12, gap: 10 },
+};
+
+/** On top the responsive one; below, one ring set per breakpoint with the same plain numbers (#16) */
+export function Responsive() {
+  const at = (key: 'size' | 'thickness' | 'gap') => ({
+    base: DIMENSIONS.base[key],
+    sm: DIMENSIONS.sm[key],
+    md: DIMENSIONS.md[key],
+  });
+  return (
+    <Stack>
+      <div data-responsive-set>
+        <RingsProgress
+          size={at('size')}
+          thickness={at('thickness')}
+          gap={{ base: 4, md: 10 }}
+          rings={RESPONSIVE_RINGS}
+          startAngle={30}
+          showValues
+        />
+      </div>
+      {(['base', 'sm', 'md'] as const).map((breakpoint) => (
+        <div key={breakpoint} data-fixed-set={breakpoint}>
+          <RingsProgress
+            {...DIMENSIONS[breakpoint]}
+            rings={RESPONSIVE_RINGS}
+            startAngle={30}
+            showValues
+          />
+        </div>
+      ))}
+    </Stack>
+  );
+}
+
+/** The entrance with no transitionDuration, at once and staggered (#62) */
+export function Entrance() {
+  const rings = RESPONSIVE_RINGS.map(({ value, color }) => ({ value: Math.min(value, 90), color }));
+  return (
+    <Group>
+      <RingsProgress animate rings={rings} />
+      <RingsProgress animate staggerDelay={300} rings={rings} />
+      <RingsProgress animate size={{ base: 120, md: 160 }} rings={rings} />
+    </Group>
+  );
+}
+
+/** Across 100 and back the ring grows and shrinks, and never jumps (#64) */
+export function PastHundred() {
+  const [value, setValue] = React.useState(75);
+  return (
+    <Stack>
+      <Group>
+        <RingsProgress transitionDuration={1000} rings={[{ value, color: 'red' }]} showValues />
+        <RingsProgress
+          size={{ base: 120 }}
+          transitionDuration={1000}
+          rings={[{ value, color: 'red' }]}
+          showValues
+        />
+      </Group>
+      <Group>
+        {[75, 100, 125].map((next) => (
+          <button key={next} type="button" onClick={() => setValue(next)}>
+            {next}
+          </button>
+        ))}
+      </Group>
+    </Stack>
+  );
+}
+
+/** Point at a ring at any width of the window: the hit area follows the breakpoint (#16) */
+export function ResponsiveInteractive() {
+  const [last, setLast] = useState('none');
+  return (
+    <Stack>
+      <RingsProgress
+        size={{ base: 120, md: 240 }}
+        thickness={{ base: 6, md: 12 }}
+        gap={{ base: 4, md: 10 }}
+        rings={RESPONSIVE_RINGS.map((ring, index) => ({
+          ...ring,
+          onClick: () => setLast(`ring ${index + 1}`),
+        }))}
+      />
+      <div data-last>{last}</div>
+    </Stack>
   );
 }

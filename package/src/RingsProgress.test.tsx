@@ -1,6 +1,8 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { getRingExpressions, getRingGeometry } from './rings-geometry';
 import { RingsProgress } from './RingsProgress';
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
@@ -502,56 +504,52 @@ describe('RingsProgress', () => {
       expect(labels[0].getAttribute('data-ring-index')).toBe('0');
     });
 
-    function getXY(label: HTMLElement) {
-      return {
-        x: Math.round(parseFloat(label.style.left)),
-        y: Math.round(parseFloat(label.style.top)),
-      };
+    // jsdom drops a length with a var() in it: the server's markup keeps them
+    function getXY(element: React.ReactElement) {
+      const html = renderToStaticMarkup(<TestWrapper>{element}</TestWrapper>);
+      const tag = html.match(/<div[^>]*data-ring-index="0"[^>]*>/)![0];
+      const pixels = (side: string) =>
+        Math.round(parseFloat(tag.match(new RegExp(`${side}:calc\\(([\\d.]+)rem`))![1]) * 16);
+      return { x: pixels('left'), y: pixels('top') };
     }
 
     it("positions a 50% label at the bottom (12 o'clock + 180° clockwise)", () => {
-      const { container } = render(
+      const label = (
         <RingsProgress
           size={200}
           thickness={12}
           showValues
           rings={[{ value: 50, color: 'green' }]}
-        />,
-        { wrapper: TestWrapper }
+        />
       );
-      const label = container.querySelector('[data-ring-index]') as HTMLElement;
       // Ring 0: ringR = (200 * 0.9 - 24) / 2 = 78. Centre = 100.
       // 50% clockwise from top → 6 o'clock → x=100, y=100+78=178.
       expect(getXY(label)).toEqual({ x: 100, y: 178 });
     });
 
     it("positions a 25% label at 3 o'clock (90° clockwise from top)", () => {
-      const { container } = render(
+      const label = (
         <RingsProgress
           size={200}
           thickness={12}
           showValues
           rings={[{ value: 25, color: 'green' }]}
-        />,
-        { wrapper: TestWrapper }
+        />
       );
-      const label = container.querySelector('[data-ring-index]') as HTMLElement;
       // 25% → 90° → 3 o'clock → x=100+78=178, y=100.
       expect(getXY(label)).toEqual({ x: 178, y: 100 });
     });
 
     it('flips the angle when direction is counterclockwise', () => {
-      const { container } = render(
+      const label = (
         <RingsProgress
           size={200}
           thickness={12}
           direction="counterclockwise"
           showValues
           rings={[{ value: 25, color: 'green' }]}
-        />,
-        { wrapper: TestWrapper }
+        />
       );
-      const label = container.querySelector('[data-ring-index]') as HTMLElement;
       // 25% counterclockwise → -90° → 9 o'clock → x=100-78=22, y=100.
       expect(getXY(label)).toEqual({ x: 22, y: 100 });
     });
@@ -699,5 +697,197 @@ describe('RingsProgress', () => {
     rerender(<Harness revision={2} />);
 
     expect(onRingComplete).not.toHaveBeenCalled();
+  });
+
+  const bars = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>('[role="progressbar"]'));
+  const arc = (bar: HTMLElement) => Array.from(bar.querySelectorAll('circle')).at(-1)!;
+
+  describe('responsive dimensions (#16)', () => {
+    const RINGS = [
+      { value: 80, color: 'blue' },
+      { value: 50, color: 'red', thickness: 14 },
+      { value: 30, color: 'green' },
+    ];
+
+    it('writes a media query per breakpoint, and draws the base one', () => {
+      const { container } = render(
+        <RingsProgress size={{ base: 120, md: 240 }} gap={{ base: 4, sm: 6 }} rings={RINGS} />,
+        { wrapper: TestWrapper }
+      );
+      const css = container.querySelector('[role="group"] > style')!.textContent!;
+      expect(css).toContain('--rings-size:120');
+      expect(css).toContain('--rings-thickness:12');
+      expect(css).toContain('--rings-gap:4');
+      expect(css).toMatch(/min-width: 48em\)\s*\{[^}]*--rings-gap:6/);
+      expect(css).toMatch(/min-width: 62em\)\s*\{[^}]*--rings-size:240/);
+      expect(css.indexOf('48em')).toBeLessThan(css.indexOf('62em'));
+      expect(bars(container)[0].querySelector('svg')).toHaveAttribute('viewBox', '0 0 120 120');
+      expect(arc(bars(container)[0])).toHaveAttribute('pathLength', '100');
+    });
+
+    it('starts from the defaults when a dimension has no base', () => {
+      const { container } = render(<RingsProgress size={{ md: 240 }} rings={RINGS} />, {
+        wrapper: TestWrapper,
+      });
+      const css = container.querySelector('[role="group"] > style')!.textContent!;
+      expect(css).toContain('--rings-size:120');
+    });
+
+    it('adds no stylesheet to plain numbers', () => {
+      const { container } = render(<RingsProgress size={200} rings={RINGS} />, {
+        wrapper: TestWrapper,
+      });
+      expect(container.querySelector('[role="group"] style')).toBeNull();
+      expect(bars(container)[0]).not.toHaveAttribute('data-responsive');
+      expect(arc(bars(container)[0])).not.toHaveAttribute('pathLength');
+    });
+
+    it('computes in CSS what it computes in numbers', () => {
+      const evaluate = (expression: string, values: Record<string, number>) =>
+        // eslint-disable-next-line no-new-func
+        new Function(
+          'min',
+          `return ${expression.replace(/var\((--[a-z-]+)\)/g, (_, name) => `${values[name]}`)}`
+        )(Math.min);
+      for (const [size, thickness, gap] of [
+        [120, 12, 8],
+        [240, 6, 10],
+        // Thicker than a quarter of the ring, where the limit applies
+        [90, 20, 2],
+      ]) {
+        RINGS.forEach((_, index) => {
+          const numbers = getRingGeometry(RINGS, index, { size, thickness, gap });
+          const css = getRingExpressions(RINGS, index);
+          const values = {
+            '--rings-size': size,
+            '--rings-thickness': thickness,
+            '--rings-gap': gap,
+          };
+          for (const key of ['offset', 'size', 'thickness', 'radius'] as const) {
+            expect(evaluate(css[key], values)).toBeCloseTo(numbers[key], 6);
+          }
+        });
+      }
+    });
+
+    it('finds the ring under the pointer with the dimensions in use', () => {
+      const onClick = jest.fn();
+      const rings = RINGS.map((ring) => ({ ...ring, onClick }));
+      const { container } = render(
+        <RingsProgress size={{ base: 100, md: 200 }} thickness={12} gap={4} rings={rings} />,
+        { wrapper: TestWrapper }
+      );
+      const root = container.querySelector('[role="group"]') as HTMLElement;
+      root.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 }) as DOMRect;
+      // jsdom applies no media query: the md values, as the browser would report them
+      root.style.setProperty('--rings-size', '200');
+      root.style.setProperty('--rings-thickness', '12');
+      root.style.setProperty('--rings-gap', '4');
+      fireEvent.click(root, { clientX: 178, clientY: 100 });
+      expect(onClick).toHaveBeenLastCalledWith(rings[0], 0);
+    });
+  });
+
+  describe('entrance (#62)', () => {
+    const RINGS = [
+      { value: 80, color: 'blue' },
+      { value: 50, color: 'red' },
+    ];
+    const durations = (container: HTMLElement) =>
+      bars(container).map((bar) => bar.style.getPropertyValue('--rp-transition-duration') || '0ms');
+    const isDrawn = (bar: HTMLElement) =>
+      !arc(bar).getAttribute('stroke-dasharray')!.startsWith('0');
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('still lasts 1000 ms when the rings get their value', () => {
+      const { container } = render(<RingsProgress animate rings={RINGS} />, {
+        wrapper: TestWrapper,
+      });
+      expect(bars(container).some(isDrawn)).toBe(false);
+      act(() => jest.advanceTimersByTime(50));
+      expect(bars(container).every(isDrawn)).toBe(true);
+      expect(durations(container)).toEqual(['1000ms', '1000ms']);
+      act(() => jest.advanceTimersByTime(1200));
+      expect(durations(container)).toEqual(['0ms', '0ms']);
+    });
+
+    it('lasts 1000 ms for the last ring of a staggered one too', () => {
+      const { container } = render(<RingsProgress animate staggerDelay={300} rings={RINGS} />, {
+        wrapper: TestWrapper,
+      });
+      act(() => jest.advanceTimersByTime(350));
+      expect(isDrawn(bars(container)[1])).toBe(true);
+      expect(durations(container)).toEqual(['1000ms', '1000ms']);
+      act(() => jest.advanceTimersByTime(900));
+      expect(durations(container)[1]).toBe('1000ms');
+    });
+
+    it('is immediate under reduced motion', () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const { container } = render(<RingsProgress animate rings={RINGS} />, {
+        wrapper: TestWrapper,
+      });
+      act(() => jest.advanceTimersByTime(1));
+      expect(bars(container).every(isDrawn)).toBe(true);
+      expect(durations(container)).toEqual(['0ms', '0ms']);
+      window.matchMedia = original;
+    });
+  });
+
+  describe('values out of the 0-100 range (#63, #64)', () => {
+    const renderRing = (value: number) =>
+      bars(
+        render(<RingsProgress rings={[{ value, color: 'red' }]} />, { wrapper: TestWrapper })
+          .container
+      )[0];
+
+    it('keeps aria-valuenow in range and says the real number', () => {
+      const over = renderRing(125);
+      expect(over).toHaveAttribute('aria-valuenow', '100');
+      expect(over).toHaveAttribute('aria-valuetext', '125%');
+      expect(over).toHaveAttribute('aria-label', 'Ring 1: 125%');
+      const under = renderRing(-20);
+      expect(under).toHaveAttribute('aria-valuenow', '0');
+      expect(under).toHaveAttribute('aria-valuetext', '-20%');
+    });
+
+    it('adds no aria-valuetext to a value in range', () => {
+      expect(renderRing(75)).toHaveAttribute('aria-valuenow', '75');
+      expect(renderRing(75)).not.toHaveAttribute('aria-valuetext');
+    });
+
+    it('draws 125 as 100, so the way across 100 can be animated', () => {
+      const dashes = (value: number) => arc(renderRing(value)).getAttribute('stroke-dasharray');
+      expect(dashes(125)).toBe(dashes(100));
+      expect(dashes(125)).not.toContain('-');
+    });
+  });
+
+  it('gives a clickable ring, a button, no value attributes', () => {
+    render(<RingsProgress rings={[{ value: 125, color: 'red', onClick: () => {} }]} />, {
+      wrapper: TestWrapper,
+    });
+    const button = screen.getByRole('button', { name: 'Ring 1: 125%' });
+    for (const name of ['now', 'min', 'max', 'text']) {
+      expect(button).not.toHaveAttribute(`aria-value${name}`);
+    }
+  });
+
+  it('hides the drawing of each ring from assistive technology (#65)', () => {
+    const { container } = render(<RingsProgress rings={[{ value: 75, color: 'red' }]} />, {
+      wrapper: TestWrapper,
+    });
+    expect(bars(container)[0].querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 });
