@@ -25,6 +25,8 @@ function Wrapper() {
 
 const code = `
 import { RingsProgress } from '@gfazioli/mantine-rings-progress';
+import { ActionIcon, rem } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
 
 function Demo() {
   const rings = [{ value: 20, color: 'green' }];
